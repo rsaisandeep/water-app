@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Water">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:light}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#fff;color:#10233f;font:16px/1.4 ui-rounded,-apple-system,BlinkMacSystemFont,Roboto,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff}
+#cover{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:#fff;text-align:center;z-index:1}
+#cover[hidden],form[hidden]{display:none}
+#cover img{width:96px;height:96px;border-radius:22px}
+#cover p{margin:0;max-width:300px}
+form{display:grid;gap:10px;width:100%;max-width:320px}
+input,button{font:inherit;height:48px;border-radius:24px;box-sizing:border-box;width:100%}
+input{border:2px solid #b9cff3;padding:0 18px}
+button{border:0;background:#1d5fe0;color:#fff;font-weight:700}
+input:focus-visible,button:focus-visible{outline:3px solid #1d5fe0;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="cover"><img src="icon-192.png" alt=""><p id="note" role="status">Opening your tracker…</p>
+<form id="setup" hidden><input id="link" type="url" placeholder="Tracker link" aria-label="Tracker link" autocomplete="off" required><button>Open tracker</button></form></div>
+<script>
+// This page holds no water data and no tracker link. The link comes from the
+// part of the address after #, or is pasted once and remembered on the phone.
+var $ = function (id) { return document.getElementById(id); };
+var KEY = 'water-tracker', slow;
+
+// Accepts a pasted link or "code&p=2". Only Google Apps Script codes are used.
+function read(text) {
+  var m = /^https:\/\/script\.google\.com\/macros\/s\/([\w-]{20,200})\/exec(\?.*)?$/.exec(text) ||
+          /^([\w-]{20,200})(&p=[12])?$/.exec(text);
+  return m && { code: m[1], person: /[?&]p=2(&|$)/.test(m[2] || '') ? 2 : 1 };
+}
+function save(t) { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch (e) {} }
+function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+
+function ask(text) {
+  $('cover').hidden = false; $('setup').hidden = false; $('note').textContent = text;
+}
+function open_(t) {
+  var old = document.querySelector('iframe'); if (old) old.remove();
+  $('cover').hidden = false; $('setup').hidden = true;
+  if (!navigator.onLine) { $('note').textContent = 'You are offline. The tracker opens when you reconnect.'; return; }
+  $('note').textContent = 'Opening your tracker…';
+  clearTimeout(slow);
+  slow = setTimeout(function () { $('note').textContent = 'Still opening. Check your connection.'; }, 12000);
+  var f = document.createElement('iframe');
+  f.title = 'Water tracker';
+  f.onload = function () { clearTimeout(slow); $('cover').hidden = true; };
+  f.src = 'https://script.google.com/macros/s/' + t.code + '/exec?p=' + t.person;
+  document.body.appendChild(f);
+}
+function start() {
+  var t = read(location.hash.slice(1));
+  if (t) save(t); else t = load();
+  if (t && t.code) open_(t); else ask('Paste your tracker link once to connect this phone.');
+}
+$('setup').onsubmit = function (e) {
+  e.preventDefault();
+  var t = read($('link').value.trim());
+  if (!t) { ask('That link does not look right. It should end in /exec or /exec?p=2.'); return; }
+  save(t);
+  history.replaceState(null, '', '#' + t.code + (t.person === 2 ? '&p=2' : ''));
+  open_(t);
+};
+window.addEventListener('online', function () { if (!document.querySelector('iframe')) start(); });
+window.addEventListener('hashchange', start);
+start();
+</script>
+</body>
+</html>
