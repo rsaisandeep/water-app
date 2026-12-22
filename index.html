@@ -37,7 +37,8 @@ function start() {
   var slow = setTimeout(function () { note.textContent = 'Still opening. Check your connection.'; }, 12000);
   frame = document.createElement('iframe');
   frame.title = 'Water tracker';
-  frame.onload = function () { clearTimeout(slow); cover.hidden = true; };
+  // Google draws the tracker a few seconds after this fires, so keep the icon up until then.
+  frame.onload = function () { clearTimeout(slow); setTimeout(function () { cover.hidden = true; }, 3000); };
   frame.src = 'https://script.google.com/macros/s/' + CODE + '/exec?p=' + (/[?&]p=2(&|$)/.test(location.search) ? 2 : 1);
   document.body.appendChild(frame);
 }
